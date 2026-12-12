@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <style>
+    path { fill: #d9622b; stroke: #2a1f17; stroke-width: 3.5; stroke-linejoin: round; }
+    .snow { fill: #fffaf1; stroke-width: 2.5; }
+    @media (prefers-color-scheme: dark) { path { stroke: #f3e9da; } }
+  </style>
+  <path d="M3 58 L24 9 L36 31 L44 20 L61 58 Z" />
+  <path class="snow" d="M24 9 L30.5 21 L27 18.5 L23.5 22 L18.8 21 Z" />
+</svg>
