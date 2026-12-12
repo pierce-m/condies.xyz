@@ -107,7 +107,8 @@ export default function App() {
       <ForecastChart
         {...common}
         title="Precipitation, clouds & humidity"
-        yDomain={[0, 100]}
+        yMin={0}
+        yMax={100}
         yUnit="%"
         series={[
           { key: 'sky', name: 'Cloud cover', color: palette.sky, kind: 'area', unit: '%' },
@@ -120,7 +121,7 @@ export default function App() {
         {...common}
         title="Wind"
         height={180}
-        yDomain={[0, 'auto']}
+        yMin={0}
         series={[
           { key: 'wind', name: 'Wind', color: palette.wind, kind: 'line', unit: ' mph' },
           { key: 'gust', name: 'Gusts', color: palette.gust, kind: 'line', unit: ' mph', dashed: true },
