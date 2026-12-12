@@ -53,7 +53,8 @@ export default function App() {
   if (!data || !loc || !chart) return <main className="status">Loading…</main>;
 
   const nowTs = chart.rows.find((r) => !r.obs)?.ts;
-  const common = { rows: chart.rows, tz: loc.timeZone, midnights: chart.midnights, nights: chart.nights, palette, nowTs };
+  const extTs = chart.rows.find((r) => r.ext)?.ts;
+  const common = { rows: chart.rows, tz: loc.timeZone, midnights: chart.midnights, nights: chart.nights, palette, nowTs, extTs };
 
   return (
     <main>
@@ -136,7 +137,7 @@ export default function App() {
           </thead>
           <tbody>
             {loc.hourly.map((h) => (
-              <tr key={h.t} className={h.obs ? 'obs-row' : undefined}>
+              <tr key={h.t} className={h.obs ? 'obs-row' : h.ext ? 'ext-row' : undefined}>
                 <td>{fullTime(Date.parse(h.t), loc.timeZone)}</td>
                 <td>{h.temp}°</td>
                 <td>{h.feelsLike}°</td>
@@ -154,7 +155,8 @@ export default function App() {
       </details>
 
       <footer className="muted">
-        Data: <a href="https://www.weather.gov/documentation/services-web-api">NOAA / National Weather Service</a>. Updated every 4 hours.
+        Data: <a href="https://www.weather.gov/documentation/services-web-api">NOAA / National Weather Service</a>; days past the NWS forecast use NOAA’s{' '}
+        <a href="https://vlab.noaa.gov/web/mdl/nbm">National Blend of Models</a> via <a href="https://open-meteo.com/">Open-Meteo</a>. Updated every 4 hours.
       </footer>
     </main>
   );

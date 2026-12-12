@@ -62,14 +62,45 @@ nav a.active { background: var(--ink); color: var(--bg); }
 .meta { margin: 10px 0 28px; font-size: 13px; }
 
 /* daily strip */
+.daily-wrap { position: relative; margin-bottom: 16px; }
 .daily {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(128px, 1fr));
+  display: flex;
   gap: 12px;
   overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
   padding: 18px 6px 10px 2px; /* room for badges and shadows */
-  margin-bottom: 16px;
 }
+.daily::-webkit-scrollbar { display: none; }
+.daily .day { flex: 0 0 136px; scroll-snap-align: start; }
+
+.caret {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  margin-top: -14px;
+  border: 2px solid var(--line);
+  border-radius: 50%;
+  background: var(--rust);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 3px 3px 0 var(--line);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.caret:hover { transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--line); }
+.caret:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--line); }
+.caret-left { left: -14px; }
+.caret-right { right: -14px; }
+@media (max-width: 700px) {
+  .caret-left { left: 2px; }
+  .caret-right { right: 2px; }
+}
+
 .day {
   position: relative;
   background: var(--surface);
@@ -141,3 +172,8 @@ footer { font-size: 13px; margin: 28px 0; }
 
 .obs-tag { margin-left: 8px; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; background: var(--ink); color: var(--surface); }
 .obs-row td { color: var(--muted); font-style: italic; }
+
+.day.ext { background: repeating-linear-gradient(135deg, var(--surface) 0 10px, color-mix(in srgb, var(--surface) 92%, var(--muted)) 10px 12px); }
+.day.ext .sendex-badge { background: color-mix(in srgb, var(--sendex) 70%, var(--surface)); }
+.ext-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.ext-row td { color: var(--muted); }

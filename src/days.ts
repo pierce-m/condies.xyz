@@ -16,6 +16,8 @@ export interface Day {
   icon?: string;
   short?: string;
   detailed?: string;
+  /** Card comes from the NBM extended outlook rather than NWS. */
+  ext?: boolean;
 }
 
 export function summarizeDays(loc: LocationForecast): Day[] {
@@ -46,9 +48,9 @@ export function summarizeDays(loc: LocationForecast): Day[] {
   for (const d of days.values()) {
     const matches = loc.periods.filter((p) => localDate(p.start, tz) === d.date);
     const p = matches.find((m) => m.isDay) ?? matches[0];
-    if (p) Object.assign(d, { icon: p.icon, short: p.short, detailed: p.detailed });
+    if (p) Object.assign(d, { icon: p.icon, short: p.short, detailed: p.detailed, ext: p.ext });
   }
-  return [...days.values()].slice(0, 7);
+  return [...days.values()].slice(0, 10);
 }
 
 export const hourLabel = (h: number) => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;

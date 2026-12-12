@@ -1,8 +1,8 @@
 # condies
 
-7-day NOAA/NWS forecast with a **sendex** line: `2 × dew point (°F) + RH (%) − temp (°F)`.
+10-day NOAA forecast with a **sendex** line: `2 × dew point (°F) + RH (%) − temp (°F)`.
 
-- `scripts/fetch-forecast.mjs` pulls hourly + 12-hour forecasts and gridpoint data (cloud cover, precip amount, gusts) from `api.weather.gov` for each entry in `locations.json` and writes `public/data/forecast.json`.
+- `scripts/fetch-forecast.mjs` pulls hourly + 12-hour forecasts and gridpoint data (cloud cover, precip amount, gusts) from `api.weather.gov` for each entry in `locations.json`, backfills today since midnight with the nearest station's observations, extends past the ~7-day NWS forecast to 10 days with NOAA's National Blend of Models (via Open-Meteo), and writes `public/data/forecast.json`.
 - The React/Vite site reads that file and renders a daily strip plus synced hourly charts.
 - `.github/workflows/deploy.yml` runs fetch → build → deploy to GitHub Pages every 4 hours, on push, and on manual dispatch.
 

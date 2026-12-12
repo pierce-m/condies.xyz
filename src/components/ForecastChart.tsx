@@ -50,9 +50,11 @@ interface Props {
   markers?: Marker[];
   /** First forecast hour; earlier rows are observed. */
   nowTs?: number;
+  /** First hour of the NBM extended outlook. */
+  extTs?: number;
 }
 
-export default function ForecastChart({ title, rows, series, tz, midnights, nights, palette, height = 220, yDomain, yUnit = '', markers = [], nowTs }: Props) {
+export default function ForecastChart({ title, rows, series, tz, midnights, nights, palette, height = 220, yDomain, yUnit = '', markers = [], nowTs, extTs }: Props) {
   const first = rows[0]?.ts ?? 0;
   const last = rows[rows.length - 1]?.ts ?? 0;
 
@@ -75,6 +77,15 @@ export default function ForecastChart({ title, rows, series, tz, midnights, nigh
               strokeWidth={2}
               strokeDasharray="2 3"
               label={{ value: 'now', position: 'insideTopLeft', fill: palette.text, fontSize: 11, fontWeight: 700 }}
+            />
+          )}
+          {extTs != null && (
+            <ReferenceLine
+              x={extTs}
+              stroke={palette.axis}
+              strokeWidth={2}
+              strokeDasharray="2 3"
+              label={{ value: 'extended outlook →', position: 'insideTopLeft', fill: palette.axis, fontSize: 11, fontWeight: 700 }}
             />
           )}
           <XAxis
@@ -104,6 +115,7 @@ export default function ForecastChart({ title, rows, series, tz, midnights, nigh
                   <div className="tooltip-time">
                     {fullTime(Number(label), tz)}
                     {payload[0].payload.obs && <span className="obs-tag">observed</span>}
+                    {payload[0].payload.ext && <span className="obs-tag">extended</span>}
                   </div>
                   {series.map((s) => {
                     const v = payload[0].payload[s.key];

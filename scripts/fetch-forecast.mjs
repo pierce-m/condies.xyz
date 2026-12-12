@@ -12,6 +12,21 @@ const API = 'https://api.weather.gov';
 const UA = `condies.xyz forecast fetcher (${process.env.GITHUB_REPOSITORY ?? 'local'})`;
 
 const HOUR = 3600_000;
+const DAYS = 10; // forecast length shown, counting today
+// Days past the NWS forecast (~7 days) come from NOAA's National Blend of Models via Open-Meteo.
+const NBM_API = 'https://api.open-meteo.com/v1/forecast';
+
+/** ms -> "2026-12-12T11:00:00-05:00" in the given zone (handles DST). */
+function isoLocal(ms, timeZone) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'longOffset',
+    }).formatToParts(new Date(ms)).map((x) => [x.type, x.value]),
+  );
+  const offset = parts.timeZoneName === 'GMT' ? '+00:00' : parts.timeZoneName.slice(3);
+  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}${offset}`;
+}
 
 async function getJSON(url, attempts = 4) {
   for (let i = 1; ; i++) {
@@ -102,7 +117,6 @@ async function fetchObservedHours(point, midnightIso, untilMs, isDayFor) {
   const url = `${API}/stations/${station.stationIdentifier}/observations?start=${new Date(startMs - 60 * 60_000).toISOString()}`;
   const obs = (await getJSON(url)).features.map((f) => ({ ...f.properties, ms: Date.parse(f.properties.timestamp) }));
 
-  const offset = midnightIso.slice(19); // "-05:00"
   const hours = [];
   for (let t = startMs; t < untilMs; t += HOUR) {
     const near = obs.filter((o) => Math.abs(o.ms - t) <= 60 * 60_000).sort((a, b) => Math.abs(a.ms - t) - Math.abs(b.ms - t));
@@ -126,9 +140,8 @@ async function fetchObservedHours(point, midnightIso, untilMs, isDayFor) {
     const layers = pick((o) => (o.cloudLayers?.length ? o.cloudLayers : null));
     const dir = pick((o) => val(o.windDirection));
     const precipMm = pick((o) => val(o.precipitationLastHour));
-    const local = new Date(t).toLocaleString('sv-SE', { timeZone: point.timeZone }).replace(' ', 'T');
     hours.push({
-      t: `${local}${offset}`,
+      t: isoLocal(t, point.timeZone),
       obs: true,
       isDay: isDayFor(t),
       temp: round(temp),
@@ -146,6 +159,77 @@ async function fetchObservedHours(point, midnightIso, untilMs, isDayFor) {
     });
   }
   return { station: { id: station.stationIdentifier, name: station.name }, hours };
+}
+
+// WMO weather code -> [text, NWS icon name]
+const WMO = {
+  0: ['Sunny', 'skc'], 1: ['Mostly Sunny', 'few'], 2: ['Partly Sunny', 'sct'], 3: ['Cloudy', 'ovc'],
+  45: ['Fog', 'fog'], 48: ['Fog', 'fog'],
+  51: ['Drizzle', 'rain'], 53: ['Drizzle', 'rain'], 55: ['Drizzle', 'rain'], 56: ['Freezing Drizzle', 'fzra'], 57: ['Freezing Drizzle', 'fzra'],
+  61: ['Light Rain', 'rain'], 63: ['Rain', 'rain'], 65: ['Heavy Rain', 'rain'], 66: ['Freezing Rain', 'fzra'], 67: ['Freezing Rain', 'fzra'],
+  71: ['Light Snow', 'snow'], 73: ['Snow', 'snow'], 75: ['Heavy Snow', 'snow'], 77: ['Snow', 'snow'],
+  80: ['Rain Showers', 'rain_showers'], 81: ['Rain Showers', 'rain_showers'], 82: ['Heavy Rain Showers', 'rain_showers'],
+  85: ['Snow Showers', 'snow'], 86: ['Snow Showers', 'snow'],
+  95: ['Thunderstorms', 'tsra'], 96: ['Thunderstorms', 'tsra'], 99: ['Thunderstorms', 'tsra'],
+};
+
+/** NBM hours in (afterMs, endMs), plus one synthetic daytime period per local day for the cards. */
+async function fetchExtended(loc, timeZone, afterMs, endMs) {
+  const params = new URLSearchParams({
+    latitude: loc.lat, longitude: loc.lon, models: 'ncep_nbm_conus', forecast_days: String(DAYS + 1),
+    hourly: 'temperature_2m,dew_point_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,precipitation,cloud_cover,wind_speed_10m,wind_gusts_10m,wind_direction_10m,weather_code,is_day',
+    temperature_unit: 'fahrenheit', wind_speed_unit: 'mph', precipitation_unit: 'inch', timeformat: 'unixtime', timezone: 'GMT',
+  });
+  const h = (await getJSON(`${NBM_API}?${params}`)).hourly;
+  const hours = [];
+  const byDate = new Map();
+  h.time.forEach((sec, i) => {
+    const ms = sec * 1000;
+    if (ms <= afterMs || ms >= endMs) return;
+    const temp = h.temperature_2m[i];
+    const dew = h.dew_point_2m[i];
+    const rh = h.relative_humidity_2m[i];
+    const code = h.weather_code[i];
+    const t = isoLocal(ms, timeZone);
+    const dir = h.wind_direction_10m[i];
+    hours.push({
+      t,
+      ext: true,
+      isDay: h.is_day[i] === 1,
+      temp: round(temp),
+      feelsLike: round(h.apparent_temperature[i]),
+      dewpoint: round(dew),
+      rh: round(rh),
+      sendex: round(sendex(temp, dew, rh)),
+      pop: h.precipitation_probability[i] ?? 0,
+      sky: round(h.cloud_cover[i]),
+      wind: round(h.wind_speed_10m[i]),
+      gust: round(h.wind_gusts_10m[i]),
+      windDir: dir == null ? '' : COMPASS[Math.round(dir / 22.5) % 16],
+      qpf: round(h.precipitation[i], 3),
+      short: WMO[code]?.[0] ?? '',
+    });
+    const hour = Number(t.slice(11, 13));
+    if (hour >= 6 && hour < 18) {
+      const date = t.slice(0, 10);
+      const d = byDate.get(date) ?? { start: t, code: 0, pop: 0 };
+      d.code = Math.max(d.code, code ?? 0);
+      d.pop = Math.max(d.pop, h.precipitation_probability[i] ?? 0);
+      byDate.set(date, d);
+    }
+  });
+  const periods = [...byDate.values()].map((d) => {
+    const [text, icon] = WMO[d.code] ?? ['', 'skc'];
+    const precip = d.code >= 51;
+    const short = precip && d.pop < 60 ? `Chance ${text}` : text;
+    return {
+      name: 'Extended', start: d.start, isDay: true, temp: null, pop: d.pop, short,
+      detailed: `${short}. Extended outlook from NOAA's National Blend of Models.`,
+      icon: `https://api.weather.gov/icons/land/day/${icon}?size=medium`,
+      ext: true,
+    };
+  });
+  return { hours, periods };
 }
 
 async function fetchLocation(loc) {
@@ -208,6 +292,18 @@ async function fetchLocation(loc) {
     console.warn(`  observations unavailable for ${loc.id}: ${err.message}`);
   }
 
+  // Extend past the NWS forecast to DAYS days with NBM.
+  const endIso = isoLocal(Date.parse(midnightIso) + (DAYS + 0.5) * 24 * HOUR, point.timeZone);
+  const endMs = Date.parse(`${endIso.slice(0, 10)}T00:00:00${endIso.slice(19)}`); // local midnight after day DAYS
+  const lastNws = Date.parse(hours[hours.length - 1].t);
+  let extended = { hours: [], periods: [] };
+  try {
+    extended = await fetchExtended(loc, point.timeZone, lastNws, endMs);
+  } catch (err) {
+    console.warn(`  NBM extended forecast unavailable for ${loc.id}: ${err.message}`);
+  }
+  const nwsDates = new Set(daily.properties.periods.filter((p) => p.isDaytime).map((p) => p.startTime.slice(0, 10)));
+
   const periods = daily.properties.periods.map((p) => ({
     name: p.name,
     start: p.startTime,
@@ -225,8 +321,8 @@ async function fetchLocation(loc) {
     office: point.gridId,
     updated: hourly.properties.updateTime ?? hourly.properties.updated,
     station: observed.station,
-    hourly: [...observed.hours, ...hours],
-    periods,
+    hourly: [...observed.hours, ...hours, ...extended.hours],
+    periods: [...periods, ...extended.periods.filter((p) => !nwsDates.has(p.start.slice(0, 10)))],
   };
 }
 

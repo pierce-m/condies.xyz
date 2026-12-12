@@ -2,6 +2,8 @@ export interface Hour {
   t: string;
   /** true for hours before the forecast starts, backfilled from station observations */
   obs?: boolean;
+  /** true for hours past the NWS forecast, from NOAA's National Blend of Models */
+  ext?: boolean;
   isDay: boolean;
   temp: number | null;
   feelsLike: number | null;
@@ -21,11 +23,12 @@ export interface Period {
   name: string;
   start: string;
   isDay: boolean;
-  temp: number;
+  temp: number | null;
   pop: number;
   short: string;
   detailed: string;
   icon: string;
+  ext?: boolean;
 }
 
 export interface LocationForecast {
