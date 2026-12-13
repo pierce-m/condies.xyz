@@ -4,7 +4,7 @@ import { localDate, localHour } from './time';
 const HOUR = 3600_000;
 const DAY = 24 * HOUR;
 
-/** Local hours [start, end) whose highest base value becomes the morning (AM) base score. */
+/** Local hours [start, end) whose highest base value becomes the day's base score. */
 export const MORNING: [number, number] = [6, 12];
 
 /** Local hour from which temps count toward the temperature penalty (runs until sunset). */
@@ -18,7 +18,6 @@ export const TEMP_MAX = 62;
 
 /** Points added per % that the average afternoon humidity (AFTERNOON_START to sunset) sits above HUMIDITY_MAX. */
 export const HUMIDITY_PENALTY = 2;
-/** Local hour the afternoon (PM) session starts; it runs to sunset. */
 export const AFTERNOON_START = 12;
 export const HUMIDITY_MAX = 50;
 
@@ -62,10 +61,10 @@ export interface Score {
   /** Final score: base + heat + humidity + warm-night + rain penalties − dry-day bonus. */
   value: number;
   rank: Rank;
-  /** Highest base value in the session (AM: MORNING hours; PM: AFTERNOON_START to sunset), and when it occurs. */
+  /** Highest base value during MORNING hours, and when it occurs. */
   base: number;
   baseTs: number;
-  /** Points added for degree-hours above TEMP_MAX (AM: PENALTY_START to sunset; PM: AFTERNOON_START to sunset). */
+  /** Points added for degree-hours above TEMP_MAX, PENALTY_START to sunset. */
   heatPenalty: number;
   /** Points added for average afternoon humidity above HUMIDITY_MAX. */
   humidityPenalty: number;
@@ -86,10 +85,7 @@ export interface Day {
   lo: number;
   pop: number;
   qpf: number;
-  /** Morning session score. */
-  am: Score | null;
-  /** Afternoon session score: same penalties, with base and heat taken from AFTERNOON_START to sunset. */
-  pm: Score | null;
+  score: Score | null;
   /** Hours the temp sat at or below the dew point during the night before this day. */
   condensationHours: number;
   icon?: string;
@@ -107,7 +103,7 @@ export function summarizeDays(loc: LocationForecast): Day[] {
     const date = localDate(ts, tz);
     let entry = byDate.get(date);
     if (!entry) {
-      const day: Day = { date, firstTs: ts, hi: -Infinity, lo: Infinity, pop: 0, qpf: 0, am: null, pm: null, condensationHours: 0 };
+      const day: Day = { date, firstTs: ts, hi: -Infinity, lo: Infinity, pop: 0, qpf: 0, score: null, condensationHours: 0 };
       entry = { day, hours: [] };
       byDate.set(date, entry);
     }
@@ -129,26 +125,19 @@ export function summarizeDays(loc: LocationForecast): Day[] {
   ];
   const recordStart = history ? Date.parse(history.since) : precip[0]?.ts;
   entries.forEach(({ day, hours }, i) => {
-    // Base: the highest value in a session's hours.
-    const baseIn = (from: number, to: number, daylightOnly: boolean) => {
-      let base: { value: number; ts: number } | null = null;
-      for (const { h, ts, hour } of hours) {
-        const v = baseValue(h);
-        if (v == null || hour < from || hour >= to || (daylightOnly && !h.isDay)) continue;
-        if (!base || v > base.value) base = { value: v, ts };
-      }
-      return base;
-    };
+    // Base: the highest morning value.
+    let base: { value: number; ts: number } | null = null;
+    for (const { h, ts, hour } of hours) {
+      const v = baseValue(h);
+      if (v != null && hour >= MORNING[0] && hour < MORNING[1] && (!base || v > base.value)) base = { value: v, ts };
+    }
 
-    // Heat penalty: degree-hours above TEMP_MAX from `from` until sunset (the last daylight hour).
-    const heatFrom = (from: number) => {
-      let heat = 0;
-      for (const { h, hour } of hours) {
-        if (hour < from || !h.isDay || h.temp == null || h.temp <= TEMP_MAX) continue;
-        heat += PENALTY_PER_DEGREE_HOUR * (h.temp - TEMP_MAX);
-      }
-      return Math.round(heat);
-    };
+    // Heat penalty: degree-hours above TEMP_MAX from PENALTY_START until sunset (the last daylight hour).
+    let heatPenalty = 0;
+    for (const { h, hour } of hours) {
+      if (hour < PENALTY_START || !h.isDay || h.temp == null || h.temp <= TEMP_MAX) continue;
+      heatPenalty += PENALTY_PER_DEGREE_HOUR * (h.temp - TEMP_MAX);
+    }
 
     // Humidity penalty: HUMIDITY_PENALTY per % the average humidity from AFTERNOON_START to sunset sits above HUMIDITY_MAX.
     const dayRh = hours.filter(({ h, hour }) => hour >= AFTERNOON_START && h.isDay && h.rh != null).map(({ h }) => h.rh!);
@@ -180,13 +169,10 @@ export function summarizeDays(loc: LocationForecast): Day[] {
     const dryDays = Math.min(DRY_DAYS_MAX, Math.floor((morningStart - lastRainTs) / DAY));
     const dryBonus = DRY_DAY_BONUS * dryDays;
 
-    const score = (base: { value: number; ts: number } | null, heatPenalty: number): Score | null => {
-      if (!base) return null;
+    if (base) {
       const value = Math.round(base.value + heatPenalty + humidityPenalty + warmNightPenalty + rainPenalty - dryBonus);
-      return { value, rank: rankFor(value), base: Math.round(base.value), baseTs: base.ts, heatPenalty, humidityPenalty, warmNightPenalty, rainPenalty, dryBonus, dryDays };
-    };
-    day.am = score(baseIn(MORNING[0], MORNING[1], false), heatFrom(PENALTY_START));
-    day.pm = score(baseIn(AFTERNOON_START, 24, true), heatFrom(AFTERNOON_START));
+      day.score = { value, rank: rankFor(value), base: Math.round(base.value), baseTs: base.ts, heatPenalty: Math.round(heatPenalty), humidityPenalty, warmNightPenalty, rainPenalty, dryBonus, dryDays };
+    }
 
     // Condensation: hours at or below the dew point overnight.
     day.condensationHours = night.filter(({ h }) => h.temp != null && h.dewpoint != null && h.temp <= h.dewpoint).length;
