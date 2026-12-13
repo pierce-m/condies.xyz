@@ -4,7 +4,7 @@ import { RANKS, summarizeDays } from './days';
 import ForecastChart, { type Row } from './components/ForecastChart';
 import { usePalette } from './palette';
 import { fullTime, localHour, timeAgo } from './time';
-import type { ForecastFile, LocationForecast } from './types';
+import type { ForecastFile, Hour, LocationForecast } from './types';
 
 const HOUR = 3600_000;
 
@@ -20,8 +20,21 @@ function useForecast() {
   return { data, error };
 }
 
+/** Share of an hour's precip chance that falls as snow, from its forecast text (or temperature when the text names no type). */
+function snowShare(h: Hour): number {
+  const snow = /snow|flurr|blizzard/i.test(h.short);
+  const rain = /rain|drizzle|sleet|freezing|thunder|wintry mix/i.test(h.short);
+  if (snow && rain) return 0.5;
+  if (snow) return 1;
+  if (rain) return 0;
+  return h.temp != null && h.temp <= 32 ? 1 : 0;
+}
+
 function chartData(loc: LocationForecast) {
-  const rows: Row[] = loc.hourly.map((h) => ({ ...h, ts: Date.parse(h.t) }));
+  const rows: Row[] = loc.hourly.map((h) => {
+    const popSnow = h.pop == null ? null : Math.round(h.pop * snowShare(h));
+    return { ...h, ts: Date.parse(h.t), popRain: h.pop == null ? null : h.pop - popSnow!, popSnow };
+  });
   const midnights = rows.filter((r) => localHour(r.ts, loc.timeZone) === 0).map((r) => r.ts);
   const nights: [number, number][] = [];
   for (const h of loc.hourly) {
@@ -120,7 +133,8 @@ export default function App() {
         yUnit="%"
         series={[
           { key: 'sky', name: 'Cloud cover', color: palette.sky, kind: 'area', unit: '%' },
-          { key: 'pop', name: 'Chance of precip', color: palette.pop, kind: 'step', unit: '%' },
+          { key: 'popRain', name: 'Chance of rain', color: palette.pop, kind: 'step', unit: '%', stack: 'pop' },
+          { key: 'popSnow', name: 'Chance of snow', color: palette.snow, kind: 'step', unit: '%', stack: 'pop' },
           { key: 'rh', name: 'Humidity', color: palette.humidity, kind: 'line', unit: '%' },
         ]}
       />

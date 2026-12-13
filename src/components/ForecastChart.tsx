@@ -33,6 +33,8 @@ export interface Series {
   unit: string;
   dashed?: boolean;
   width?: number;
+  /** Areas sharing a stack id pile on top of each other. */
+  stack?: string;
 }
 
 export interface Marker {
@@ -204,6 +206,7 @@ export default function ForecastChart(props: Props) {
                       fillOpacity={s.kind === 'step' ? 0.35 : 0.5}
                       strokeWidth={s.kind === 'step' ? 1.5 : 0}
                       type={s.kind === 'step' ? 'stepAfter' : 'monotone'}
+                      stackId={s.stack}
                       connectNulls
                       isAnimationActive={false}
                     />
