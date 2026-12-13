@@ -59,67 +59,69 @@ export default function App() {
   return (
     <main>
       <header>
-        <div className="brand">
-          <svg className="logo" viewBox="0 0 64 40" aria-hidden="true">
-            <path d="M2 38 L22 8 L32 22 L40 12 L62 38 Z" />
-            <path className="snow" d="M22 8 L27 15.5 L24 14 L20.5 16.5 L18 14.5 Z" />
-          </svg>
-          <div>
-            <h1>condies</h1>
-            <p className="tagline">send forecast · {loc.name}</p>
+        <div className="header-main">
+          <div className="brand">
+            <svg className="logo" viewBox="0 0 64 40" aria-hidden="true">
+              <path d="M2 38 L22 8 L32 22 L40 12 L62 38 Z" />
+              <path className="snow" d="M22 8 L27 15.5 L24 14 L20.5 16.5 L18 14.5 Z" />
+            </svg>
+            <div>
+              <h1>condies</h1>
+              <p className="tagline">send forecast · {loc.name}</p>
+            </div>
+          </div>
+          <div className="meta muted">
+            NWS {loc.office} forecast issued {fullTime(Date.parse(loc.updated), loc.timeZone)} · fetched{' '}
+            {timeAgo(data.generatedAt)}
+            {loc.station && chart.rows[0]?.obs && <> · since midnight: observed at {loc.station.id} ({loc.station.name})</>}
           </div>
         </div>
-        {data.locations.length > 1 && (
-          <nav>
-            {data.locations.map((l) => (
-              <a key={l.id} href={`#${l.id}`} className={l.id === loc.id ? 'active' : ''}>
-                {l.name}
-              </a>
+        <div className="header-side">
+          {data.locations.length > 1 && (
+            <nav>
+              {data.locations.map((l) => (
+                <a key={l.id} href={`#${l.id}`} className={l.id === loc.id ? 'active' : ''}>
+                  {l.name}
+                </a>
+              ))}
+            </nav>
+          )}
+          <ul className="rank-legend" aria-label="Ranking legend">
+            {RANKS.map((r) => (
+              <li key={r.id}>
+                <span className={`rank-badge rank-${r.id}`}>
+                  <span className="rank-label">{r.label}</span>
+                </span>
+                {r.blurb && <span>{r.blurb}</span>}
+              </li>
             ))}
-          </nav>
-        )}
+          </ul>
+        </div>
       </header>
-
-      <div className="meta muted">
-        NWS {loc.office} forecast issued {fullTime(Date.parse(loc.updated), loc.timeZone)} · fetched{' '}
-        {timeAgo(data.generatedAt)}
-        {loc.station && chart.rows[0]?.obs && <> · since midnight: observed at {loc.station.id} ({loc.station.name})</>}
-      </div>
 
       <DailyStrip days={days} tz={loc.timeZone} />
 
-      <ul className="rank-legend" aria-label="Ranking legend">
-        {RANKS.map((r) => (
-          <li key={r.id}>
-            <span className={`rank-badge rank-${r.id}`}>
-              <span className="rank-label">{r.label}</span>
-            </span>
-            {r.blurb && <span>{r.blurb}</span>}
-          </li>
-        ))}
-      </ul>
-
       <ForecastChart
         {...common}
-        title="Temps & humidity"
+        title="Temps"
         height={280}
         series={[
           { key: 'temp', name: 'Temperature', color: palette.temp, kind: 'line', unit: '°F' },
           { key: 'feelsLike', name: 'Feels like', color: palette.feels, kind: 'line', unit: '°F', dashed: true },
           { key: 'dewpoint', name: 'Dew point', color: palette.dewpoint, kind: 'line', unit: '°F' },
-          { key: 'rh', name: 'Humidity', color: palette.humidity, kind: 'line', unit: '%' },
         ]}
       />
 
       <ForecastChart
         {...common}
-        title="Precipitation & clouds"
+        title="Precipitation, clouds & humidity"
         yMin={0}
         yMax={100}
         yUnit="%"
         series={[
           { key: 'sky', name: 'Cloud cover', color: palette.sky, kind: 'area', unit: '%' },
           { key: 'pop', name: 'Chance of precip', color: palette.pop, kind: 'step', unit: '%' },
+          { key: 'rh', name: 'Humidity', color: palette.humidity, kind: 'line', unit: '%' },
         ]}
       />
 
