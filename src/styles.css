@@ -146,7 +146,7 @@ nav a.active { background: var(--ink); color: var(--bg); }
   border: 2px solid var(--line);
   border-radius: 16px;
   box-shadow: var(--shadow);
-  padding: 54px 10px 12px;
+  padding: 60px 10px 12px;
   text-align: center;
   font-size: 13px;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -171,7 +171,25 @@ nav a.active { background: var(--ink); color: var(--bg); }
   box-shadow: 2px 2px 0 var(--line);
   line-height: 1;
 }
-.day:nth-child(even) .rank-badge { transform: translateX(-50%) rotate(2.5deg); }
+.rank-pair {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  transform: translateX(-50%) rotate(-3deg);
+  display: flex;
+  flex-direction: column;
+  min-width: 124px;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 2px 2px 0 var(--line);
+  line-height: 1;
+}
+.day:nth-child(even) .rank-pair { transform: translateX(-50%) rotate(2.5deg); }
+.rank-row { display: flex; align-items: center; gap: 6px; padding: 4px 10px; background: var(--rank-bg, var(--muted)); color: #fff; }
+.rank-row + .rank-row { border-top: 2px solid var(--line); }
+.rank-when { flex: none; width: 18px; font-size: 10px; font-weight: 700; text-transform: uppercase; opacity: 0.85; text-align: left; }
+.rank-row .rank-label { font-size: 13px; padding: 0; letter-spacing: 0.04em; }
 .rank-label { font-size: 15px; padding: 3px 0; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; }
 .rank-spectacular { --rank-bg: var(--rank-spectacular); }
 .rank-prime { --rank-bg: var(--rank-prime); }
@@ -240,6 +258,6 @@ footer { font-size: 13px; margin: 28px 0; }
 .obs-row td { color: var(--muted); font-style: italic; }
 
 .day.ext { background: repeating-linear-gradient(135deg, var(--surface) 0 10px, color-mix(in srgb, var(--surface) 92%, var(--muted)) 10px 12px); }
-.day.ext .rank-badge { background: color-mix(in srgb, var(--rank-bg, var(--muted)) 70%, var(--surface)); }
+.day.ext .rank-row { background: color-mix(in srgb, var(--rank-bg, var(--muted)) 70%, var(--surface)); }
 .ext-tag { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .ext-row td { color: var(--muted); }

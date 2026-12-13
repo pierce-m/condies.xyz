@@ -8,8 +8,13 @@ export default function DailyStrip({ days, tz }: { days: Day[]; tz: string }) {
       <div className="daily">
         {days.map((d, i) => (
           <article className={`day${i === 0 ? ' today' : ''}${d.ext ? ' ext' : ''}`} key={d.date} title={d.detailed}>
-            <div className={`rank-badge rank-${d.score?.rank.id ?? 'none'}`}>
-              <span className="rank-label">{d.score?.rank.label ?? '–'}</span>
+            <div className="rank-pair">
+              {(['am', 'pm'] as const).map((k) => (
+                <div key={k} className={`rank-row rank-${d[k]?.rank.id ?? 'none'}`}>
+                  <span className="rank-when">{k}</span>
+                  <span className="rank-label">{d[k]?.rank.label ?? '–'}</span>
+                </div>
+              ))}
             </div>
             <div className="day-name">
               {i === 0 ? 'Today' : weekday(d.firstTs, tz)} <span className="muted">{monthDay(d.firstTs, tz)}</span>

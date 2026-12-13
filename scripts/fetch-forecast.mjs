@@ -99,6 +99,9 @@ const val = (q) => q?.value ?? null;
 // RH from temp/dewpoint (°C) when the station omits it.
 const rhFrom = (t, td) => 100 * Math.exp((17.625 * td) / (243.04 + td) - (17.625 * t) / (243.04 + t));
 
+/** Observation text that means precipitation fell. */
+const WET = /rain|drizzle|shower|thunder/i;
+
 /** Days of observed precipitation to keep before local midnight, for the days-since-rain count. */
 const RAIN_HISTORY_DAYS = 3;
 
@@ -118,6 +121,9 @@ async function fetchObservedHours(point, midnightIso, untilMs, isDayFor) {
   const url = `${API}/stations/${station.stationIdentifier}/observations?start=${new Date(historyMs - 60 * 60_000).toISOString()}&limit=500`;
   const obs = (await getJSON(url)).features.map((f) => ({ ...f.properties, ms: Date.parse(f.properties.timestamp) }));
 
+  // The station saw rain within half an hour of `t`, whether or not the gauge measured any (a trace).
+  const wetAt = (t) => obs.some((o) => Math.abs(o.ms - t) <= 30 * 60_000 && WET.test(o.textDescription ?? ''));
+
   const nearest = (t) => {
     const near = obs.filter((o) => Math.abs(o.ms - t) <= 60 * 60_000).sort((a, b) => Math.abs(a.ms - t) - Math.abs(b.ms - t));
     return (fn) => {
@@ -130,11 +136,12 @@ async function fetchObservedHours(point, midnightIso, untilMs, isDayFor) {
   };
 
   // Hourly precip before midnight. Stations leave precip blank in dry hours, so only the hours with a
-  // measured amount are kept; the history counts as long as the station reported through the window.
+  // measured amount or reported rain are kept; the history counts as long as the station reported through the window.
   const rain = [];
   for (let t = historyMs; t < startMs; t += HOUR) {
     const mm = nearest(t)((o) => val(o.precipitationLastHour));
-    if (mm) rain.push({ t: isoLocal(t, point.timeZone), qpf: round(mm / 25.4, 3) });
+    const wet = wetAt(t);
+    if (mm || wet) rain.push({ t: isoLocal(t, point.timeZone), qpf: round((mm ?? 0) / 25.4, 3), ...(wet && { wet }) });
   }
   const covered = obs.some((o) => o.ms <= historyMs + 6 * HOUR);
   const rainHistory = covered ? { since: isoLocal(historyMs, point.timeZone), hours: rain } : null;
@@ -169,6 +176,7 @@ async function fetchObservedHours(point, midnightIso, untilMs, isDayFor) {
       gust: round(toMph(pick((o) => val(o.windGust)), 'km_h-1')),
       windDir: dir == null ? '' : COMPASS[Math.round(dir / 22.5) % 16],
       qpf: precipMm == null ? null : round(precipMm / 25.4, 3),
+      ...(wetAt(t) && { wet: true }),
       short: pick((o) => o.textDescription || null) ?? '',
     });
   }

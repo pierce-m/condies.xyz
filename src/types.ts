@@ -15,6 +15,8 @@ export interface Hour {
   gust: number | null;
   windDir: string;
   qpf: number | null;
+  /** Observed hours only: the station reported rain, even if the gauge measured none (a trace). */
+  wet?: boolean;
   short: string;
 }
 
@@ -39,8 +41,8 @@ export interface LocationForecast {
   office: string;
   updated: string;
   station: { id: string; name: string } | null;
-  /** Observed hours with measurable precip in the days before midnight; null when the station has no history. */
-  rainHistory?: { since: string; hours: { t: string; qpf: number }[] } | null;
+  /** Observed hours with measured or reported rain in the days before midnight; null when the station has no history. */
+  rainHistory?: { since: string; hours: { t: string; qpf: number; wet?: boolean }[] } | null;
   hourly: Hour[];
   periods: Period[];
 }
