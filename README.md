@@ -19,7 +19,7 @@ npm run dev
 Edit `locations.json` (US locations only — NWS coverage):
 
 ```json
-[{ "id": "beattyville", "name": "Beattyville, KY", "lat": 37.5717, "lon": -83.7068 }]
+[{ "id": "beattyville", "name": "Red River Gorge, KY", "lat": 37.5717, "lon": -83.7068 }]
 ```
 
 ## Deploy
