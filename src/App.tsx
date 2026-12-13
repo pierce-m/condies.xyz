@@ -90,12 +90,13 @@ export default function App() {
 
       <ForecastChart
         {...common}
-        title="Temps & sendex"
+        title="Temps, humidity & sendex"
         height={280}
         series={[
           { key: 'temp', name: 'Temperature', color: palette.temp, kind: 'line', unit: '°F' },
           { key: 'feelsLike', name: 'Feels like', color: palette.feels, kind: 'line', unit: '°F', dashed: true },
           { key: 'dewpoint', name: 'Dew point', color: palette.dewpoint, kind: 'line', unit: '°F' },
+          { key: 'rh', name: 'Humidity', color: palette.humidity, kind: 'line', unit: '%' },
           { key: 'sendex', name: 'Sendex', color: palette.sendex, kind: 'line', unit: '', width: 3 },
         ]}
         markers={days.flatMap((d) => (d.sendex ? [{ ...d.sendex, color: palette.sendex }] : []))}
@@ -106,14 +107,13 @@ export default function App() {
 
       <ForecastChart
         {...common}
-        title="Precipitation, clouds & humidity"
+        title="Precipitation & clouds"
         yMin={0}
         yMax={100}
         yUnit="%"
         series={[
           { key: 'sky', name: 'Cloud cover', color: palette.sky, kind: 'area', unit: '%' },
           { key: 'pop', name: 'Chance of precip', color: palette.pop, kind: 'step', unit: '%' },
-          { key: 'rh', name: 'Humidity', color: palette.humidity, kind: 'line', unit: '%' },
         ]}
       />
 
