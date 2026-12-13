@@ -78,10 +78,6 @@ function parseWind(s) {
   return nums ? Math.max(...nums.map(Number)) : null;
 }
 
-// The custom index: 2 x dewpoint + relative humidity - temperature (°F, %).
-export const sendex = (tempF, dewF, rh) =>
-  tempF == null || dewF == null || rh == null ? null : 2 * dewF + rh - tempF;
-
 // Fallback "feels like" when the grid has no apparentTemperature: NWS wind chill / heat index.
 function feelsLike(t, rh, mph) {
   if (t == null) return null;
@@ -103,31 +99,50 @@ const val = (q) => q?.value ?? null;
 // RH from temp/dewpoint (°C) when the station omits it.
 const rhFrom = (t, td) => 100 * Math.exp((17.625 * td) / (243.04 + td) - (17.625 * t) / (243.04 + t));
 
+/** Days of observed precipitation to keep before local midnight, for the days-since-rain count. */
+const RAIN_HISTORY_DAYS = 3;
+
 /**
  * Observed hours from local midnight up to (not including) `untilMs`, from the nearest
- * station. Each field is taken from the reading closest to the top of the hour that has it,
+ * station, plus observed hourly precipitation for the RAIN_HISTORY_DAYS before midnight.
+ * Each field is taken from the reading closest to the top of the hour that has it,
  * since stations often report some fields and not others.
  */
 async function fetchObservedHours(point, midnightIso, untilMs, isDayFor) {
   const stations = await getJSON(point.observationStations);
   const station = stations.features?.[0]?.properties;
-  if (!station) return { station: null, hours: [] };
+  if (!station) return { station: null, hours: [], rainHistory: null };
 
   const startMs = Date.parse(midnightIso);
-  const url = `${API}/stations/${station.stationIdentifier}/observations?start=${new Date(startMs - 60 * 60_000).toISOString()}`;
+  const historyMs = startMs - RAIN_HISTORY_DAYS * 24 * HOUR;
+  const url = `${API}/stations/${station.stationIdentifier}/observations?start=${new Date(historyMs - 60 * 60_000).toISOString()}&limit=500`;
   const obs = (await getJSON(url)).features.map((f) => ({ ...f.properties, ms: Date.parse(f.properties.timestamp) }));
 
-  const hours = [];
-  for (let t = startMs; t < untilMs; t += HOUR) {
+  const nearest = (t) => {
     const near = obs.filter((o) => Math.abs(o.ms - t) <= 60 * 60_000).sort((a, b) => Math.abs(a.ms - t) - Math.abs(b.ms - t));
-    if (!near.length) continue;
-    const pick = (fn) => {
+    return (fn) => {
       for (const o of near) {
         const v = fn(o);
         if (v != null) return v;
       }
       return null;
     };
+  };
+
+  // Hourly precip before midnight. Stations leave precip blank in dry hours, so only the hours with a
+  // measured amount are kept; the history counts as long as the station reported through the window.
+  const rain = [];
+  for (let t = historyMs; t < startMs; t += HOUR) {
+    const mm = nearest(t)((o) => val(o.precipitationLastHour));
+    if (mm) rain.push({ t: isoLocal(t, point.timeZone), qpf: round(mm / 25.4, 3) });
+  }
+  const covered = obs.some((o) => o.ms <= historyMs + 6 * HOUR);
+  const rainHistory = covered ? { since: isoLocal(historyMs, point.timeZone), hours: rain } : null;
+
+  const hours = [];
+  for (let t = startMs; t < untilMs; t += HOUR) {
+    if (!obs.some((o) => Math.abs(o.ms - t) <= 60 * 60_000)) continue;
+    const pick = nearest(t);
     const tC = pick((o) => val(o.temperature));
     const tdC = pick((o) => val(o.dewpoint));
     if (tC == null || tdC == null) continue;
@@ -148,7 +163,6 @@ async function fetchObservedHours(point, midnightIso, untilMs, isDayFor) {
       feelsLike: round(apparentC != null ? cToF(apparentC) : feelsLike(temp, rh, wind ?? 0)),
       dewpoint: round(dew),
       rh: round(rh),
-      sendex: round(sendex(temp, dew, rh)),
       pop: null,
       sky: layers ? Math.max(...layers.map((l) => CLOUD_PCT[l.amount] ?? 0)) : null,
       wind: round(wind),
@@ -158,7 +172,7 @@ async function fetchObservedHours(point, midnightIso, untilMs, isDayFor) {
       short: pick((o) => o.textDescription || null) ?? '',
     });
   }
-  return { station: { id: station.stationIdentifier, name: station.name }, hours };
+  return { station: { id: station.stationIdentifier, name: station.name }, hours, rainHistory };
 }
 
 // WMO weather code -> [text, NWS icon name]
@@ -200,7 +214,6 @@ async function fetchExtended(loc, timeZone, afterMs, endMs) {
       feelsLike: round(h.apparent_temperature[i]),
       dewpoint: round(dew),
       rh: round(rh),
-      sendex: round(sendex(temp, dew, rh)),
       pop: h.precipitation_probability[i] ?? 0,
       sky: round(h.cloud_cover[i]),
       wind: round(h.wind_speed_10m[i]),
@@ -267,7 +280,6 @@ async function fetchLocation(loc) {
       feelsLike: round(apparent.get(t) ?? feelsLike(temp, rh, wind ?? 0)),
       dewpoint: round(dew),
       rh: round(rh),
-      sendex: round(sendex(temp, dew, rh)),
       pop: p.probabilityOfPrecipitation?.value ?? 0,
       sky: round(sky.get(t)),
       wind,
@@ -285,7 +297,7 @@ async function fetchLocation(loc) {
     const sameHourTomorrow = hourly.properties.periods.find((p) => Date.parse(p.startTime) === ms + 24 * HOUR);
     return sameHourTomorrow?.isDaytime ?? false;
   };
-  let observed = { station: null, hours: [] };
+  let observed = { station: null, hours: [], rainHistory: null };
   try {
     observed = await fetchObservedHours(point, midnightIso, Date.parse(first), isDayFor);
   } catch (err) {
@@ -321,6 +333,7 @@ async function fetchLocation(loc) {
     office: point.gridId,
     updated: hourly.properties.updateTime ?? hourly.properties.updated,
     station: observed.station,
+    rainHistory: observed.rainHistory,
     hourly: [...observed.hours, ...hours, ...extended.hours],
     periods: [...periods, ...extended.periods.filter((p) => !nwsDates.has(p.start.slice(0, 10)))],
   };

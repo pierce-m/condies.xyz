@@ -9,7 +9,6 @@ export interface Hour {
   feelsLike: number | null;
   dewpoint: number | null;
   rh: number | null;
-  sendex: number | null;
   pop: number | null;
   sky: number | null;
   wind: number | null;
@@ -40,6 +39,8 @@ export interface LocationForecast {
   office: string;
   updated: string;
   station: { id: string; name: string } | null;
+  /** Observed hours with measurable precip in the days before midnight; null when the station has no history. */
+  rainHistory?: { since: string; hours: { t: string; qpf: number }[] } | null;
   hourly: Hour[];
   periods: Period[];
 }

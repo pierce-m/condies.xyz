@@ -1,19 +1,15 @@
-import { hourLabel, MORNING, type Day } from '../days';
-import { localHour, monthDay, weekday } from '../time';
+import { CONDENSATION_HOURS, type Day } from '../days';
+import { monthDay, weekday } from '../time';
 import HScroll from './HScroll';
 
 export default function DailyStrip({ days, tz }: { days: Day[]; tz: string }) {
-  const amWindow = `${hourLabel(MORNING[0])}–${hourLabel(MORNING[1])}`;
-
   return (
     <HScroll className="daily-scroll">
       <div className="daily">
         {days.map((d, i) => (
           <article className={`day${i === 0 ? ' today' : ''}${d.ext ? ' ext' : ''}`} key={d.date} title={d.detailed}>
-            <div className="sendex-badge" title={`Max sendex ${amWindow}`}>
-              <span className="sendex-label">sendex</span>
-              <span className="sendex-value">{d.sendex?.value ?? '–'}</span>
-              <span className="sendex-when">{d.sendex ? `@ ${hourLabel(localHour(d.sendex.ts, tz))}` : 'no AM data'}</span>
+            <div className={`rank-badge rank-${d.score?.rank.id ?? 'none'}`}>
+              <span className="rank-label">{d.score?.rank.label ?? '–'}</span>
             </div>
             <div className="day-name">
               {i === 0 ? 'Today' : weekday(d.firstTs, tz)} <span className="muted">{monthDay(d.firstTs, tz)}</span>
@@ -24,6 +20,11 @@ export default function DailyStrip({ days, tz }: { days: Day[]; tz: string }) {
               <span className="lo">{d.lo}°</span>
             </div>
             <div className="day-short">{d.short}</div>
+            {d.condensationHours >= CONDENSATION_HOURS && (
+              <div className="condensation">
+                💦 condensation warning
+              </div>
+            )}
             <div className="day-foot">
               <span>💧 {d.pop}%{d.qpf >= 0.01 ? ` · ${d.qpf.toFixed(2)}"` : ''}</span>
               {d.ext && <span className="ext-tag">extended outlook</span>}

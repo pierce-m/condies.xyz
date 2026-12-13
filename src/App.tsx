@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import DailyStrip from './components/DailyStrip';
-import { hourLabel, MORNING, summarizeDays } from './days';
+import { RANKS, summarizeDays } from './days';
 import ForecastChart, { type Row } from './components/ForecastChart';
 import { usePalette } from './palette';
 import { fullTime, localHour, timeAgo } from './time';
@@ -88,22 +88,28 @@ export default function App() {
 
       <DailyStrip days={days} tz={loc.timeZone} />
 
+      <ul className="rank-legend" aria-label="Ranking legend">
+        {RANKS.map((r) => (
+          <li key={r.id}>
+            <span className={`rank-badge rank-${r.id}`}>
+              <span className="rank-label">{r.label}</span>
+            </span>
+            {r.blurb && <span>{r.blurb}</span>}
+          </li>
+        ))}
+      </ul>
+
       <ForecastChart
         {...common}
-        title="Temps, humidity & sendex"
+        title="Temps & humidity"
         height={280}
         series={[
           { key: 'temp', name: 'Temperature', color: palette.temp, kind: 'line', unit: '°F' },
           { key: 'feelsLike', name: 'Feels like', color: palette.feels, kind: 'line', unit: '°F', dashed: true },
           { key: 'dewpoint', name: 'Dew point', color: palette.dewpoint, kind: 'line', unit: '°F' },
           { key: 'rh', name: 'Humidity', color: palette.humidity, kind: 'line', unit: '%' },
-          { key: 'sendex', name: 'Sendex', color: palette.sendex, kind: 'line', unit: '', width: 3 },
         ]}
-        markers={days.flatMap((d) => (d.sendex ? [{ ...d.sendex, color: palette.sendex }] : []))}
       />
-      <p className="formula muted">
-        Sendex = 2 × dew point + humidity − temp. Dots mark each day’s sendex: the highest value from {hourLabel(MORNING[0])} to {hourLabel(MORNING[1])}.
-      </p>
 
       <ForecastChart
         {...common}
@@ -133,7 +139,7 @@ export default function App() {
         <table>
           <thead>
             <tr>
-              <th>Time</th><th>Temp</th><th>Feels</th><th>Dew pt</th><th>RH</th><th>Sendex</th><th>Precip</th><th>Clouds</th><th>Wind</th><th>Forecast</th>
+              <th>Time</th><th>Temp</th><th>Feels</th><th>Dew pt</th><th>RH</th><th>Precip</th><th>Clouds</th><th>Wind</th><th>Forecast</th>
             </tr>
           </thead>
           <tbody>
@@ -144,7 +150,6 @@ export default function App() {
                 <td>{h.feelsLike}°</td>
                 <td>{h.dewpoint}°</td>
                 <td>{h.rh}%</td>
-                <td><strong>{h.sendex}</strong></td>
                 <td>{h.pop == null ? '–' : `${h.pop}%`}</td>
                 <td>{h.sky ?? '–'}%</td>
                 <td>{h.windDir} {h.wind}{h.gust ? `g${h.gust}` : ''}</td>
