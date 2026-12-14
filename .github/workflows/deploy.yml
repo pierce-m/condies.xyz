@@ -2,7 +2,10 @@ name: Fetch forecast & deploy
 
 on:
   schedule:
-    - cron: '0 */4 * * *' # every 4 hours (UTC); GitHub may delay scheduled runs
+    # Every 2 hours at :17 past, Eastern time. Off the top of the hour because
+    # GitHub drops many scheduled runs queued at :00 under load.
+    - cron: '17 */2 * * *'
+      timezone: America/New_York
   workflow_dispatch:
   push:
     branches: [main]
