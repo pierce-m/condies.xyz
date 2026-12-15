@@ -2,10 +2,10 @@ name: Fetch forecast & deploy
 
 on:
   schedule:
-    # Every 2 hours at :17 past, Eastern time. Off the top of the hour because
-    # GitHub drops many scheduled runs queued at :00 under load.
-    - cron: '17 */2 * * *'
-      timezone: America/New_York
+    # Cron is UTC. Every 2 hours at :17 past = :17 past each even hour Eastern
+    # (EST, UTC-5); during EDT it lands on odd Eastern hours. Off the top of the
+    # hour because GitHub drops many scheduled runs queued at :00 under load.
+    - cron: '17 1-23/2 * * *'
   workflow_dispatch:
   push:
     branches: [main]
