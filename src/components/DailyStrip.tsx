@@ -1,4 +1,4 @@
-import { CONDENSATION_HOURS, type Day } from '../days';
+import { COLD, CONDENSATION_HOURS, type Day } from '../days';
 import { monthDay, weekday } from '../time';
 import HScroll from './HScroll';
 
@@ -8,9 +8,15 @@ export default function DailyStrip({ days, tz }: { days: Day[]; tz: string }) {
       <div className="daily">
         {days.map((d, i) => (
           <article className={`day${i === 0 ? ' today' : ''}${d.ext ? ' ext' : ''}`} key={d.date} title={d.detailed}>
-            <div className={`rank-badge rank-${d.score?.rank.id ?? 'none'}`}>
-              <span className="rank-label">{d.score?.rank.label ?? '–'}</span>
-            </div>
+            {d.cold ? (
+              <div className={`rank-badge rank-${COLD.id}`}>
+                <span className="rank-label">{COLD.label}</span>
+              </div>
+            ) : (
+              <div className={`rank-badge rank-${d.score?.rank.id ?? 'none'}`}>
+                <span className="rank-label">{d.score?.rank.label ?? '–'}</span>
+              </div>
+            )}
             <div className="day-name">
               {i === 0 ? 'Today' : weekday(d.firstTs, tz)} <span className="muted">{monthDay(d.firstTs, tz)}</span>
             </div>

@@ -14,6 +14,7 @@
   --rank-okay: #e3862b;
   --rank-meh: #c8553d;
   --rank-mank: #7a4a35;
+  --rank-cold: #2b6cb0;
   --shadow: 4px 4px 0 var(--line);
   --topo: rgba(122, 90, 60, 0.09);
   font-family: 'Bricolage Grotesque Variable', system-ui, sans-serif;
@@ -180,6 +181,7 @@ nav a.active { background: var(--ink); color: var(--bg); }
 .rank-okay { --rank-bg: var(--rank-okay); }
 .rank-meh { --rank-bg: var(--rank-meh); }
 .rank-mank { --rank-bg: var(--rank-mank); }
+.rank-cold { --rank-bg: var(--rank-cold); }
 
 .header-side { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
 .rank-legend { list-style: none; margin: 0; padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; line-height: 1.3; background: var(--surface); border: 2px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); max-width: 380px; }

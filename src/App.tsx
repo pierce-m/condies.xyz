@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import DailyStrip from './components/DailyStrip';
-import { RANKS, summarizeDays } from './days';
+import { COLD, RANKS, summarizeDays } from './days';
 import ForecastChart, { type Row } from './components/ForecastChart';
 import { usePalette } from './palette';
 import { fullTime, localHour, timeAgo } from './time';
@@ -100,7 +100,7 @@ export default function App() {
             </nav>
           )}
           <ul className="rank-legend" aria-label="Ranking legend">
-            {RANKS.map((r) => (
+            {[...RANKS, COLD].map((r) => (
               <li key={r.id}>
                 <span className={`rank-badge rank-${r.id}`}>
                   <span className="rank-label">{r.label}</span>
@@ -178,7 +178,7 @@ export default function App() {
 
       <footer className="muted">
         Data: <a href="https://www.weather.gov/documentation/services-web-api">NOAA / National Weather Service</a>; days past the NWS forecast use NOAA’s{' '}
-        <a href="https://vlab.noaa.gov/web/mdl/nbm">National Blend of Models</a> via <a href="https://open-meteo.com/">Open-Meteo</a>. Updated every 4 hours.
+        <a href="https://vlab.noaa.gov/web/mdl/nbm">National Blend of Models</a> via <a href="https://open-meteo.com/">Open-Meteo</a>. Updated every 2 hours.
       </footer>
     </main>
   );

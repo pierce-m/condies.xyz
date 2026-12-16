@@ -38,6 +38,17 @@ export const RAIN_STEP = 0.1;
 /** Hours at or below the dew point overnight that trigger a condensation warning. */
 export const CONDENSATION_HOURS = 2;
 
+/**
+ * Cold cutoff (°F) for a daylight hour, sliding with cloud cover from COLD_SUN (clear) to COLD_CLOUD (overcast).
+ * A day is cold when no daylight hour climbs to its cutoff. Hours with no cloud report count as half cloudy.
+ */
+export const COLD_SUN = 40;
+export const COLD_CLOUD = 45;
+export const coldCutoff = (sky: number | null) => COLD_SUN + ((COLD_CLOUD - COLD_SUN) * (sky ?? 50)) / 100;
+
+/** Status shown in place of the rank on a cold day: low scores there come from the cold, not good conditions. */
+export const COLD = { id: 'cold', label: 'cold', blurb: 'Numb tips. Bring the puffy and hand warmers.' } as const;
+
 /** Ranking buckets, best first. A score below `max` (and at or above the previous bucket's max) lands in the bucket. */
 export const RANKS = [
   { id: 'spectacular', label: 'spectacular', max: 95, blurb: 'Call out of work, all rigs are downgraded.' },
@@ -88,6 +99,8 @@ export interface Day {
   score: Score | null;
   /** Hours the temp sat at or below the dew point during the night before this day. */
   condensationHours: number;
+  /** No daylight hour gets above its cold cutoff (see coldCutoff). */
+  cold: boolean;
   icon?: string;
   short?: string;
   detailed?: string;
@@ -103,7 +116,7 @@ export function summarizeDays(loc: LocationForecast): Day[] {
     const date = localDate(ts, tz);
     let entry = byDate.get(date);
     if (!entry) {
-      const day: Day = { date, firstTs: ts, hi: -Infinity, lo: Infinity, pop: 0, qpf: 0, score: null, condensationHours: 0 };
+      const day: Day = { date, firstTs: ts, hi: -Infinity, lo: Infinity, pop: 0, qpf: 0, score: null, condensationHours: 0, cold: false };
       entry = { day, hours: [] };
       byDate.set(date, entry);
     }
@@ -173,6 +186,10 @@ export function summarizeDays(loc: LocationForecast): Day[] {
       const value = Math.round(base.value + heatPenalty + humidityPenalty + warmNightPenalty + rainPenalty - dryBonus);
       day.score = { value, rank: rankFor(value), base: Math.round(base.value), baseTs: base.ts, heatPenalty: Math.round(heatPenalty), humidityPenalty, warmNightPenalty, rainPenalty, dryBonus, dryDays };
     }
+
+    // Cold: every daylight hour stays below its cloud-adjusted cutoff.
+    const daylight = hours.filter(({ h }) => h.isDay && h.temp != null);
+    day.cold = daylight.length > 0 && daylight.every(({ h }) => h.temp! < coldCutoff(h.sky));
 
     // Condensation: hours at or below the dew point overnight.
     day.condensationHours = night.filter(({ h }) => h.temp != null && h.dewpoint != null && h.temp <= h.dewpoint).length;
