@@ -94,6 +94,8 @@ export interface Day {
   firstTs: number;
   hi: number;
   lo: number;
+  /** Lowest relative humidity (%) of the day; Infinity when no hour reports one. */
+  rhLo: number;
   pop: number;
   qpf: number;
   score: Score | null;
@@ -116,7 +118,7 @@ export function summarizeDays(loc: LocationForecast): Day[] {
     const date = localDate(ts, tz);
     let entry = byDate.get(date);
     if (!entry) {
-      const day: Day = { date, firstTs: ts, hi: -Infinity, lo: Infinity, pop: 0, qpf: 0, score: null, condensationHours: 0, cold: false };
+      const day: Day = { date, firstTs: ts, hi: -Infinity, lo: Infinity, rhLo: Infinity, pop: 0, qpf: 0, score: null, condensationHours: 0, cold: false };
       entry = { day, hours: [] };
       byDate.set(date, entry);
     }
@@ -125,6 +127,7 @@ export function summarizeDays(loc: LocationForecast): Day[] {
       d.hi = Math.max(d.hi, h.temp);
       d.lo = Math.min(d.lo, h.temp);
     }
+    if (h.rh != null) d.rhLo = Math.min(d.rhLo, h.rh);
     d.pop = Math.max(d.pop, h.pop ?? 0);
     d.qpf += h.qpf ?? 0;
     entry.hours.push({ h, ts, hour: localHour(ts, tz) });

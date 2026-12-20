@@ -31,9 +31,17 @@ export default function DailyStrip({ days, tz }: { days: Day[]; tz: string }) {
                 💦 condensation warning
               </div>
             )}
+            {d.ext && <span className="ext-tag">extended outlook</span>}
             <div className="day-foot">
-              <span>💧 {d.pop}%{d.qpf >= 0.01 ? ` · ${d.qpf.toFixed(2)}"` : ''}</span>
-              {d.ext && <span className="ext-tag">extended outlook</span>}
+              <div className="stat">
+                <span className="stat-label">rain</span>
+                <span className="stat-value">{d.pop}%</span>
+                <span className="stat-sub">{d.qpf >= 0.01 ? `${d.qpf.toFixed(2)}"` : '\u00a0'}</span>
+              </div>
+              <div className="stat">
+                <span className="stat-label">rh low</span>
+                <span className="stat-value">{Number.isFinite(d.rhLo) ? `${d.rhLo}%` : '–'}</span>
+              </div>
             </div>
           </article>
         ))}
